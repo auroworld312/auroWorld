@@ -177,6 +177,25 @@ public class Database{
         }
     }
 
+    public static final class ReportData{
+        public final int reportId;
+        public final String title;
+        public final String description;
+        public final String filepath;
+        public final Timestamp submitted;
+        public final String uuid;
+
+        public ReportData(int reportId, String title, String description,
+            String filepath, Timestamp submitted, String uuid){
+            this.reportId = reportId;
+            this.title = title;
+            this.description=description;
+            this.filepath = filepath;
+            this.submitted = submitted;
+            this.uuid = uuid;
+        }
+    }
+
     public static final class CourseData {
         public final int  courseId;
         public final String   title;
@@ -671,6 +690,30 @@ public class Database{
         ArrayList<MessageData> res = new ArrayList<>(msgs.values());
         return res;
     }
+    public ArrayList<ReportData> selectReports(){
+        ArrayList<ReportData> reports = new ArrayList<>();
+        String sql=
+            "SELECT * FROM help_page ORDER BY created_at DESC ";
+        try(Connection conn = getConnection();
+        PreparedStatement ps = conn.prepareStatement(sql)){
+            try(ResultSet rs= ps.executeQuery()){
+                while(rs.next()){
+                    reports.add(new ReportData(
+                        rs.getInt("report_id"),
+                        rs.getString("subject"),
+                        rs.getString("description"),
+                        rs.getString("ss_path"),
+                        rs.getTimestamp("created_at"),
+                        rs.getString("uuid")
+                    ));
+                }
+            }
+        }catch(SQLException e){
+            e.printStackTrace();
+            return null;
+        }
+        return reports;
+    }
     //String fileId, String user_uuid,int msgId, String filepath, String filename
     public ArrayList<FileData> grabMyFilenames(String user_uuid){
         ArrayList<FileData> files = new ArrayList<>();
@@ -784,6 +827,19 @@ public class Database{
         } catch (SQLException e) {
             e.printStackTrace();
             return null;
+        }
+    }
+    public int deleteReport(int reportId){
+        String deleteReportSql="DELETE FROM help_page WHERE report_id = ? ";
+
+        try(Connection conn = getConnection();
+        PreparedStatement ps= conn.prepareStatement(deleteReportSql)){
+            ps.setInt(1,reportId);
+            ps.executeUpdate();
+            return 1;
+        }catch(SQLException e){
+            e.printStackTrace();
+            return -1;
         }
     }
     public int deleteComment(int comId){

@@ -809,6 +809,35 @@ public class App
             ctx.result(gson.toJson(resp));
         });
 
+    app.delete("/report/{id}",ctx->{
+
+        ctx.status(200);
+        ctx.contentType("application/json");
+
+        int reportId=Integer.parseInt(ctx.pathParam("id"));
+
+        int result = db.deleteReport(reportId);
+
+        StructuredResponse resp = (result == -1 || result == 0)
+                ? new StructuredResponse("error", "report delete failed", null)
+                : new StructuredResponse("ok", "report deleted", null);
+
+        ctx.result(gson.toJson(resp));
+    });
+
+    app.get("/reports",ctx->{
+        ctx.status(200);
+        ctx.contentType("application/json");
+
+        ArrayList<Database.ReportData> reports = db.selectReports();
+
+        StructuredResponse resp = new StructuredResponse("ok", null, reports);
+
+        String json = gson.toJson(resp);
+
+        ctx.result(gson.toJson(resp));
+    });
+
     app.post("/report-problem",ctx->{
         ctx.status(201);
         ctx.contentType("application/json");
