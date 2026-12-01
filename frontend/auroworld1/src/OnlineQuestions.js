@@ -1,9 +1,15 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
+import { uploadToB2, safeSegment } from './b2Storage';
+import { supabase } from './utils/supabaseClient.js';
 
-export const emptyQuestion = () => ({ prompt: '', options: ['', '', '', ''], answer: null, explanation: '' });
+const getToken = async () => (await supabase.auth.getSession()).data.session?.access_token;
+const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
+const AUDIO_EXTENSION = /\.(mp3|m4a|wav|ogg|aac|webm)$/i;
+
+export const emptyQuestion = () => ({ prompt: '', options: ['', '', '', ''], answer: null, explanation: '', audioKey: null });
 
 // Required for every question: the prompt, at least two filled options, and a correct answer that points to a filled option.
-// The explanation is optional.
+// The explanation and audio clip are optional.
 export function validateQuestions(questions) {
   if (!questions.length || questions.length > 100) throw new Error('Add at least 1 question.');
   questions.forEach((q, i) => {
@@ -16,9 +22,29 @@ export function validateQuestions(questions) {
   });
 }
 
-export default function OnlineQuestions({ questions, onChange, locked = false }) {
+export default function OnlineQuestions({ questions, onChange, locked = false, courseId }) {
   const prefix = useId();
+  const [uploadingIndex, setUploadingIndex] = useState(null);
+
   function change(index, patch) { onChange(questions.map((q, i) => i === index ? { ...q, ...patch } : q)); }
+
+  async function chooseAudio(index, file) {
+    if (!file) return;
+    if (!courseId) { alert('The course could not be identified. Reload the page and try again.'); return; }
+    if (!file.type.startsWith('audio/') && !AUDIO_EXTENSION.test(file.name)) { alert('Choose an audio file (MP3, M4A, WAV, OGG, AAC or WebM).'); return; }
+    if (file.size > MAX_AUDIO_BYTES) { alert('Audio clips must be 20 MB or smaller.'); return; }
+    setUploadingIndex(index);
+    try {
+      const key = `course/${courseId}/quiz/${Date.now()}_${safeSegment(file.name)}`;
+      await uploadToB2(file, key, getToken);
+      change(index, { audioKey: key });
+    } catch (e) {
+      alert('Audio upload failed: ' + e.message);
+    } finally {
+      setUploadingIndex(null);
+    }
+  }
+
   return <section className="online-builder">
     <div className="quiz-row quiz-between"><h3>Online Questions</h3><span className="quiz-tag">{questions.length} questions · Single choice</span></div>
     <p className="quiz-muted">Enter each question separately. All questions have equal weight. Students see answers and explanations only after submitting.</p>
@@ -28,6 +54,19 @@ export default function OnlineQuestions({ questions, onChange, locked = false })
         <div className="quiz-row quiz-between"><h4>Question {index + 1}</h4><button type="button" onClick={() => onChange(questions.filter((_, i) => i !== index))}>Remove Question {index + 1}</button></div>
         <label htmlFor={`${prefix}-${index}-prompt`}>Question {index + 1} text</label>
         <textarea id={`${prefix}-${index}-prompt`} maxLength={10000} value={q.prompt} onChange={e => change(index, { prompt: e.target.value })} />
+
+        <div className="quiz-audio-editor">
+          <label htmlFor={`${prefix}-${index}-audio`}>Audio clip (optional)</label>
+          <input id={`${prefix}-${index}-audio`} type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.webm"
+            disabled={uploadingIndex !== null}
+            onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; chooseAudio(index, file); }} />
+          {uploadingIndex === index && <span role="status" className="quiz-muted">Uploading audio…</span>}
+          {q.audioKey && uploadingIndex !== index && <div className="quiz-row">
+            <span className="quiz-muted">Audio clip attached. Students will see a play button next to this question.</span>
+            <button type="button" onClick={() => change(index, { audioKey: null })}>Remove audio</button>
+          </div>}
+        </div>
+
         {q.options.map((option, optionIndex) => <div className="online-builder-option" key={optionIndex}>
           <div><label htmlFor={`${prefix}-${index}-${optionIndex}`}>Option {String.fromCharCode(65 + optionIndex)}</label>
             <input id={`${prefix}-${index}-${optionIndex}`} maxLength={2000} value={option} onChange={e => change(index, { options: q.options.map((v, i) => i === optionIndex ? e.target.value : v) })} /></div>

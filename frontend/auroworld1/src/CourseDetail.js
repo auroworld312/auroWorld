@@ -26,7 +26,9 @@ async function authToken() {
 
 // True only for real external links (e.g. a quiz URL), never for B2/Supabase storage paths
 const isExternalUrl = p => /^https?:\/\//i.test(p || '');
-
+// Put this helper near isExternalUrl, at the top level of CourseDetail.js
+const isLinkItem = video =>
+    isExternalUrl(video.driveUrl) || (!isB2(video.driveUrl) && !isTextPost(video.driveUrl) && isExternalUrl(video.title));
 const TEXT_PREFIX = 'text:';
 const isTextPost = p => typeof p === 'string' && p.startsWith(TEXT_PREFIX);
 // Deletes files from whichever storage they live in (old Supabase files or new B2 files)
@@ -311,7 +313,8 @@ export function UnitSection({
     let lessonLiveUrl = '';
     try { const url = new URL((liveUrl || '').trim()); if (['http:', 'https:'].includes(url.protocol)) lessonLiveUrl = url.href; } catch {}
     const [activeVideo, setActiveVideo] = useState(null);
-
+// quizProps: include courseId so every UnitQuizzes instance receives it
+   
     const [fileLoading, setFileLoading] = useState(false)
 
     const [lessonsArray, setLessonArray] = useState(unit?.lessons || []);
@@ -1150,7 +1153,8 @@ export function UnitSection({
                                 const isLessonOpen = !!openLessons[lesson.lessonId];
                                 const lessonTab = lessonTabs[lesson.lessonId] || 'video';
                                 const sortedVideos = [...(lesson.videos || [])].sort((a, b) => a.sortOrder - b.sortOrder);
-                                const quizProps = { unitId, lessonId: lesson.lessonId, videos: sortedVideos, revision: quizRevision, onChanged: () => setQuizRevision(r => r + 1) };
+                                const quizProps = { courseId, unitId, lessonId: lesson.lessonId, videos: sortedVideos, revision: quizRevision, onChanged: () => setQuizRevision(r => r + 1) };
+                                
                                 return (
                                     <div id = {`dragLesson-${lesson.lessonId}`} className={`materials-lesson${lessonMenu === lesson.lessonId ? " lesson-menu-open" : ""}`} draggable={canManage && !editingLesson && !lessonSearch.trim()} onDragStart={()=>handleStartDragLesson(lesson.lessonId, lesson.sortOrder)} onDrag={()=>handleDragLesson(lesson.lessonId)} onDragOver={(e)=>handleDragOverLesson(e,lesson.lessonId, lesson.sortOrder)} onDragEnd={()=>handleDragEndLesson(lesson.lessonId)} key={lesson.lessonId}>
 
@@ -1312,7 +1316,9 @@ export function UnitSection({
 
                                             {canManage && editingLesson === lesson.lessonId && creatingQuiz === lesson.lessonId && (
                                                 <div className="quiz-panel" style={{ padding: 16 }}>
+                                                    
                                                     <QuizEditor
+                                                        courseId={courseId}
                                                         lessonId={lesson.lessonId}
                                                         unitId={unitId}
                                                         videos={sortedVideos}
@@ -1454,7 +1460,9 @@ export function UnitSection({
                                                                             ga4AddView(video.videoId, video.title, unit.title, courseTitle);
                                                                         }}
                                                                     >
-                                                                       <div className="materials-video-play">{isTextPost(video.driveUrl) ? '📄' : '▶'}</div>
+                                                                       <div className="materials-video-play">
+                                                                                    {isTextPost(video.driveUrl) ? '✉️' : isLinkItem(video) ? '🔗' : isVideoFile(video.driveUrl) ? '▶' : '📄'}
+                                                                                </div>
 
                                                                         <div style={{ flex: 1, minWidth: 0 }}>
                                                                             <div className="materials-video-title">

@@ -1,6 +1,44 @@
 import { useEffect, useState } from 'react';
 import { quizRequest } from './quizApi';
+import { useRef } from 'react';
+import { getB2Url } from './b2Storage';
+import { supabase } from './utils/supabaseClient.js';
 
+const getToken = async () => (await supabase.auth.getSession()).data.session?.access_token;
+function QuestionAudio({ audioKey }) {
+  const [state, setState] = useState('idle'); // idle | loading | playing | paused | error
+  const audioRef = useRef(null);
+  useEffect(() => () => audioRef.current?.pause(), []);
+
+  async function toggle() {
+    if (audioRef.current) {
+      if (audioRef.current.paused) { await audioRef.current.play().catch(() => setState('error')); setState('playing'); }
+      else { audioRef.current.pause(); setState('paused'); }
+      return;
+    }
+    setState('loading');
+    try {
+      const url = await getB2Url(audioKey, getToken);
+      const audio = new Audio(url);
+      audio.onended = () => setState('paused');
+      audio.onerror = () => setState('error');
+      audioRef.current = audio;
+      await audio.play();
+      setState('playing');
+    } catch {
+      setState('error');
+    }
+  }
+
+  return <span className="quiz-audio">
+    <button type="button" onClick={toggle} disabled={state === 'loading'}
+      aria-label={state === 'playing' ? 'Pause question audio' : 'Play question audio'}>
+      {state === 'playing' ? '❚❚ Pause' : '▶ Play audio'}
+    </button>
+    {state === 'loading' && <span role="status" className="quiz-muted"> Loading audio…</span>}
+    {state === 'error' && <span role="alert" className="quiz-error"> Audio could not play.</span>}
+  </span>;
+}
 function QuestionArea({ questions, answers, setAnswers, review = false, disabled = false }) {
   const [current, setCurrent] = useState(0);
   const q = questions[current];
@@ -9,7 +47,10 @@ function QuestionArea({ questions, answers, setAnswers, review = false, disabled
   return <div className="online-layout">
     <section className="quiz-card online-question">
       <div className="quiz-row quiz-between"><span className="quiz-tag">{review ? 'Review' : 'Single choice'}</span><strong>Question {current + 1} of {questions.length}</strong></div>
-      <h2 className="online-prompt">{q.prompt}</h2>
+      <div className="online-prompt-row">
+        <h2 className="online-prompt">{q.prompt}</h2>
+        {q.audioKey && <QuestionAudio key={current} audioKey={q.audioKey} />}
+      </div>
       <fieldset disabled={disabled || review} className="online-options">
         <legend className="quiz-muted">{review ? 'Your submitted answer' : 'Choose one answer'}</legend>
         {q.options.map((option, i) => <label key={i} className={`online-option ${answers[current] === i ? 'selected' : ''} ${review && q.answer === i ? 'correct' : ''} ${review && answers[current] === i && !q.correct ? 'incorrect' : ''}`}>

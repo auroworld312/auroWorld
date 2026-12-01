@@ -10,14 +10,19 @@ final class OnlineQuiz {
         List<String> options;
         Integer answer;
         String explanation;
+        String audioKey;   // B2 key, e.g. course/12/quiz/1700000000_clip.mp3
     }
 
     static List<Question> read(String json) {
         return new ArrayList<>(Arrays.asList(JSON.fromJson(json, Question[].class)));
     }
 
-    // Only the prompt and at least two options are required. The explanation is optional.
     static void validate(List<Question> questions, boolean published) {
+        validate(questions, published, null);
+    }
+
+    // courseId is null when validating previously saved questions (no audio-key check needed).
+    static void validate(List<Question> questions, boolean published, Long courseId) {
         check(questions != null && questions.size() <= 100 && (!published || !questions.isEmpty()), "Add at least 1 question before publishing.");
         for (int i = 0; i < questions.size(); i++) {
             var q = questions.get(i);
@@ -30,12 +35,27 @@ final class OnlineQuiz {
             if (published) check(q.answer != null && q.answer >= 0 && q.answer < q.options.size() && q.options.get(q.answer) != null && !q.options.get(q.answer).isBlank(), label + "Choose the correct answer.");
             else check(q.answer == null || (q.answer >= 0 && q.answer < q.options.size()), label + "Choose one correct answer.");
             check(q.explanation == null || q.explanation.length() <= 10000, label + "Explanation can be up to 10000 characters.");
+
+            if (q.audioKey != null && q.audioKey.isBlank()) q.audioKey = null;
+            if (q.audioKey != null && courseId != null)
+                check(validAudioKey(q.audioKey, courseId), label + "The audio clip is invalid. Upload it again.");
         }
+    }
+
+    // Audio must live under this course's quiz folder, so one course cannot reference another course's files.
+    static boolean validAudioKey(String key, long courseId) {
+        return key.length() <= 900 && key.startsWith("course/" + courseId + "/quiz/") && !key.contains("..");
     }
 
     static List<Map<String, Object>> publicQuestions(List<Question> questions) {
         var result = new ArrayList<Map<String, Object>>();
-        for (var q : questions) result.add(Map.of("prompt", q.prompt, "options", q.options));
+        for (var q : questions) {
+            var row = new LinkedHashMap<String, Object>();
+            row.put("prompt", q.prompt);
+            row.put("options", q.options);
+            if (q.audioKey != null) row.put("audioKey", q.audioKey);
+            result.add(row);
+        }
         return result;
     }
 
@@ -56,6 +76,7 @@ final class OnlineQuiz {
             var row = new LinkedHashMap<String, Object>();
             row.put("prompt", q.prompt); row.put("options", q.options); row.put("answer", q.answer);
             row.put("selected", answers.get(i)); row.put("correct", right); row.put("explanation", q.explanation == null ? "" : q.explanation);
+            row.put("audioKey", q.audioKey);
             review.add(row);
         }
         double score = Math.round(correct * 10000.0 / questions.size()) / 100.0;

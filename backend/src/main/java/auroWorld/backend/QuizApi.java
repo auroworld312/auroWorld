@@ -244,7 +244,7 @@ public final class QuizApi {
         String mode = body.mode == null ? create ? "file" : (String) target.get("mode") : body.mode;
         require("file".equals(mode) || "online".equals(mode), 400, "Choose file upload or online questions.");
         var questions = "online".equals(mode) ? body.questions == null && !create ? OnlineQuiz.read((String) target.get("questions_json")) : body.questions : List.<OnlineQuiz.Question>of();
-        if ("online".equals(mode)) OnlineQuiz.validate(questions, body.published);
+        if ("online".equals(mode)) OnlineQuiz.validate(questions, body.published, ((Number) target.get("course_id")).longValue());
         String questionsJson = JSON.toJson(questions);
         boolean changed = !create && (!mode.equals(target.get("mode")) || !questionsJson.equals(target.get("questions_json")));
         if (!create && !mode.equals(target.get("mode"))) require(rows(conn, "SELECT id FROM quiz_submissions WHERE quiz_id=? LIMIT 1", target.get("id")).isEmpty(), 409, "The quiz type cannot change after a student has saved or submitted an answer.");

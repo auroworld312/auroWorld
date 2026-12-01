@@ -69,7 +69,8 @@ function DateTimePicker({ label, value, onChange, id }) {
   </div>;
 }
 
-export function QuizEditor({ unitId, lessonId, quiz, videos, onSaved, onCancel, onDeleted }) {
+
+export function QuizEditor({ unitId, lessonId, quiz, videos, onSaved, onCancel, onDeleted, courseId }) {
   const formId = useId();
   const [selectedLesson, setSelectedLesson] = useState(lessonId ?? quiz?.lesson_id ?? '');
   const [mode, setMode] = useState(quiz?.mode || 'file');
@@ -153,7 +154,7 @@ export function QuizEditor({ unitId, lessonId, quiz, videos, onSaved, onCancel, 
       <label htmlFor={`${formId}-instructions`}>Instructions</label>
       <textarea id={`${formId}-instructions`} maxLength={20000} value={instructions} onChange={e => setInstructions(e.target.value)} />
       {mode === 'file' ? <FilePicker id={`${formId}-question-files`} {...{ existing, setExisting, incoming, setIncoming }} />
-        : <OnlineQuestions questions={questions} onChange={setQuestions} locked={quiz?.questions_locked} />}
+        : <OnlineQuestions courseId={courseId ?? quiz?.course_id} questions={questions} onChange={setQuestions} locked={quiz?.questions_locked} />}
       <p className="quiz-muted">All times shown in {localZone}.</p>
       <DateTimePicker id={`${formId}-release`} label="Release" value={release} onChange={setRelease} />
       <DateTimePicker id={`${formId}-due`} label="Due" value={due} onChange={setDue} />
@@ -172,6 +173,7 @@ export function QuizEditor({ unitId, lessonId, quiz, videos, onSaved, onCancel, 
 }
 
 export function UnitQuizzes({
+  courseId,
   unitId,
   lessonId,
   allowCreate = true,
@@ -212,7 +214,8 @@ export function UnitQuizzes({
     {isEnd && error && <p className="quiz-error" role="alert">{error} <button onClick={refresh}>Retry</button></p>}
     {isEnd && !data && !error && <p>Loading quizzes…</p>}
     {isEnd && data?.can_manage && allowCreate && !creating && <button className="primary material-add-button" style={{ marginBottom: 16 }} onClick={() => setCreating(true)}><span className="material-add-icon" aria-hidden="true" />Create Quiz</button>}
-    {isEnd && creating && allowCreate && <QuizEditor lessonId={lessonId} unitId={unitId} videos={videos} onCancel={() => setCreating(false)} onSaved={() => { setCreating(false); refresh(); }} />}
+    
+    {isEnd && creating && allowCreate && <QuizEditor courseId={courseId} lessonId={lessonId} unitId={unitId} videos={videos} onCancel={() => setCreating(false)} onSaved={() => { setCreating(false); refresh(); }} />}
     {isEnd && data && !data.quizzes.length && <p className="quiz-muted">No quizzes available yet.</p>}
     {quizzes.map(quiz => <div className="quiz-card quiz-list-card" key={quiz.id}>
       <div className="quiz-row quiz-between"><h3>{quiz.title}</h3><span className="quiz-tag">{quiz.submitted ? '✓ Submitted' : quiz.status}</span></div>
