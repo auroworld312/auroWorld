@@ -1457,7 +1457,15 @@ export function UnitSection({
                                                                        <div className="materials-video-play">{isTextPost(video.driveUrl) ? '📄' : '▶'}</div>
 
                                                                         <div style={{ flex: 1, minWidth: 0 }}>
-                                                                            <div className="materials-video-title">{video.title}</div>
+                                                                            <div className="materials-video-title">
+                                                                                {video.title}   
+                                                                                {(isVideoFile!==null && !video.driveUrl.includes("FILE_ID") 
+                                                                                && video.driveUrl !== "empty" && isVideoFile(video.driveUrl)) ? (
+                                                                                    <i class="fa fa-video-camera" aria-hidden="true"></i>
+                                                                                ) : 
+                                                                                    <i class="fa fa-file-text" aria-hidden="true"></i>
+                                                                                }
+                                                                            </div>
                                                                             {video.duration && (
                                                                                 <div className="materials-video-meta">{video.duration}</div>
                                                                             )}

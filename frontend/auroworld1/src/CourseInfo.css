@@ -199,6 +199,7 @@ html[data-theme="dark"] .lesson-editing-label { color: #d8cce8; }
 .lesson-library .materials-video-title {
   min-width: 0;
   overflow-wrap: anywhere;
+  font-size: 20px;
 }
 
 /* Safety net: never show a horizontal scrollbar on the panel */
